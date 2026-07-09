@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.env
+.venv/
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
+
+# Pytest
+.pytest_cache/
+
+# Playwright
+playwright-report/
+test-results/
+
+# Environment variables
+.env.local
+
+# Python cache
+.cache/
+
+# Logs
+*.log
+
+# Local databases
+*.db
+*.sqlite3
+
+# Build artifacts
+dist/
+build/
+
+# Coverage
+.coverage
+htmlcov/
+# Python packaging
+*.egg-info/
+
+# IDE settings
+.idea/
+
+# Local environment files
+.env.*
