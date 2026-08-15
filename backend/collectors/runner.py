@@ -30,7 +30,18 @@ class CollectionRunner:
         results = runner.run_due_sources()
     """
 
-    def run_due_sources(self, current_time: datetime | None = None) -> List[Dict[str, Any]]:
+    def run_due_sources(
+        self,
+        current_time: datetime | None = None,
+        sources: List[Any] | None = None,
+    ) -> List[Dict[str, Any]]:
+        """Collect due sources from the registry or an explicit source subset.
+
+        ``sources`` lets a scheduler provide its already-selected due sources
+        without changing the runner's collection, ingestion, cursor, or
+        freshness responsibilities. Omitting it preserves the original
+        registry-wide behaviour.
+        """
         if current_time is None:
             now = datetime.now(timezone.utc)
         else:
@@ -40,9 +51,9 @@ class CollectionRunner:
 
         results: List[Dict[str, Any]] = []
 
-        sources = source_registry.all()
+        sources_to_run = source_registry.all() if sources is None else list(sources)
 
-        for source in sources:
+        for source in sources_to_run:
             source_id = str(source.identifier).strip().lower()
 
             # Skip disabled sources early
