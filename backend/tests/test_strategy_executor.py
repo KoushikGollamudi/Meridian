@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from collectors.strategy_executor import StrategyExecutor
 from collectors.strategy import ApiStrategy, ScraperStrategy
 from source_registry import SourceDefinition
@@ -62,17 +63,22 @@ class StrategyExecutorTests(unittest.TestCase):
         from collectors.devpost_adapter import DevpostAdapter
         from source_registry import get as get_source
         from collectors import state_storage
-        import collectors.freshness as freshness_mod
+        import collectors.cursor as cursor_mod
+        import importlib
+
+        original_state_dir = state_storage.STATE_DIR
+        def restore_cursor_state():
+            state_storage.STATE_DIR = original_state_dir
+            importlib.reload(cursor_mod)
+
+        self.addCleanup(restore_cursor_state)
 
         with tempfile.TemporaryDirectory() as td:
             state_storage.STATE_DIR = td
-            # reload modules that use STATE_DIR
-            import importlib
-            importlib.reload(freshness_mod)
+            importlib.reload(cursor_mod)
 
             src = get_source("devpost")
             # ensure no pre-existing cursors in this temporary state dir
-            import collectors.cursor as cursor_mod
             cursor_mod.reset_cursors()
             adapter = DevpostAdapter(src)
 
@@ -89,7 +95,9 @@ class StrategyExecutorTests(unittest.TestCase):
 
                 # Run ingestion pipeline and only then set cursor.
                 from ingestion.pipeline import IngestionPipeline
-                pipeline = IngestionPipeline()
+                from ingestion.store import OpportunityStore
+
+                pipeline = IngestionPipeline(store=OpportunityStore(path=Path(td) / "opportunities.json"))
                 ingestion_result = pipeline.ingest(src, result.opportunities)
                 proposed = None
                 if getattr(result, "metadata", None) and result.metadata.get("proposed_cursor"):
@@ -103,7 +111,6 @@ class StrategyExecutorTests(unittest.TestCase):
                     set_cursor("devpost", proposed, None)
 
             # cursor should now be set
-            import collectors.cursor as cursor_mod
             c = cursor_mod.get("devpost")
             self.assertIsNotNone(c)
             self.assertEqual(c.cursor_value, "u1")

@@ -50,3 +50,6 @@ htmlcov/
 
 # Local environment files
 .env.*
+
+# Runtime collector state
+/backend/data/state/

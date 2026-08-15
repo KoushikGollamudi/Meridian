@@ -99,7 +99,9 @@ class CollectionRunner:
 
                     return isinstance(item, _O) or hasattr(item, "to_dict") or isinstance(item, dict)
 
-                if collected and all(_is_structured(x) for x in collected):
+                if collected is None or any(item is None for item in (collected or [])) or (
+                    collected and all(_is_structured(x) for x in collected)
+                ):
                     pipeline = IngestionPipeline()
                     ingestion_result = pipeline.ingest(source, collected or [])
                 else:
@@ -109,52 +111,6 @@ class CollectionRunner:
                         (),
                         {"received": len(collected or []), "ingested": len(collected or []), "duplicates": 0, "failed": 0, "errors": []},
                     )()
-
-                # If ingestion had failures but not catastrophic, accept partial successes
-                if ingestion_result.failed > 0 and ingestion_result.ingested == 0:
-                    # treat as failure
-                    raise RuntimeError(f"Ingestion failed: {ingestion_result.errors}")
-
-                # On ingestion success (including partial), update cursor and record success
-                if proposed_cursor:
-                    from collectors.cursor import set as set_cursor
-
-                    set_cursor(source_id, proposed_cursor, now)
-
-                record_success(source_id, now)
-                results.append({"source_id": source_id, "status": "collected", "collected_count": ingestion_result.ingested, "error": None})
-            except Exception as exc:
-                # Ingestion or collection failed — record failure and continue
-                try:
-                    record_failure(source_id, now)
-                except Exception:
-                    pass
-                results.append({"source_id": source_id, "status": "failed", "collected_count": 0, "error": str(exc)})
-            # Perform collection + ingestion
-            try:
-                # Determine collected items via adapter (with hybrid strategies)
-                if hasattr(adapter, "execute_with_strategies"):
-                    strategies = get_strategies_for_source(source)
-                    result = adapter.execute_with_strategies(strategies)
-                    if not result.success:
-                        raise RuntimeError(f"Collection failed: {result.error}")
-                    collected = result.opportunities
-                    proposed_cursor = result.metadata.get("proposed_cursor") if getattr(result, "metadata", None) else None
-                else:
-                    collected = adapter.collect()
-                    # determine a proposed cursor conservatively
-                    proposed_cursor = None
-                    try:
-                        if collected:
-                            proposed_cursor = next((getattr(o, "url", None) for o in collected if getattr(o, "url", None)), None)
-                    except Exception:
-                        proposed_cursor = None
-
-                # Run ingestion pipeline
-                from ingestion.pipeline import IngestionPipeline
-
-                pipeline = IngestionPipeline()
-                ingestion_result = pipeline.ingest(source, collected or [])
 
                 # If ingestion had failures but not catastrophic, accept partial successes
                 if ingestion_result.failed > 0 and ingestion_result.ingested == 0:
